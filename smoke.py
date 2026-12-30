@@ -1,0 +1,43 @@
+"""Optional Chromium smoke test. Uses a disposable review database."""
+import tempfile
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from benchmark import CACHE
+from studio import server
+
+
+def exercise(page, url):
+    page.goto(url)
+    page.wait_for_selector("#assessment")
+    assert page.locator("#list button").count() == 26
+    page.fill("#name", "Test")
+    page.fill("#assessment", "Request offered demand")
+    page.click("#reveal")
+    page.select_option("#verdict", "Revise")
+    page.fill("#replacement", "Test revision")
+    page.fill("#rationale", "Test rationale")
+    page.click("form button")
+    page.wait_for_selector("#status.ok")
+    page.reload()
+    page.wait_for_selector("#list button")
+    page.click("#historyTab")
+    page.get_by_text("Test revision").wait_for()
+    page.set_viewport_size({"width": 375, "height": 750})
+    page.click("#queue")
+    page.fill("#search", "BENCH-26")
+    page.wait_for_selector("#assessment")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+with tempfile.TemporaryDirectory() as tmp, server(CACHE, Path(tmp) / "db", 0) as app:
+    threading.Thread(target=app.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            exercise(browser.new_page(), f"http://127.0.0.1:{app.server_port}")
+            browser.close()
+    finally:
+        app.shutdown()
