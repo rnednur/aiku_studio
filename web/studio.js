@@ -18,7 +18,7 @@ function progress(item) {
 }
 
 function collection() {
-  return data.items.filter(i => Boolean(i.revision) === (mode === "unitsTab"));
+  return data.items.filter(i => (i.generated ? "practiceTab" : i.revision ? "unitsTab" : "queue") === mode);
 }
 
 function domains() {
@@ -30,6 +30,7 @@ function domains() {
 
 function navigate(next, target, pack) {
   mode = next;
+  $("mine").checked = false;
   $("search").value = "";
   $("filter").selectedIndex = 0;
   $("status").textContent = "";
@@ -77,7 +78,7 @@ function coverageView() {
 }
 
 function render() {
-  const titles = {queue:"Review queue", unitsTab:"Knowledge units", coverageTab:"Coverage", historyTab:"Review history"};
+  const titles = {practiceTab:"Generated practice cases", queue:"Review queue", unitsTab:"Knowledge units", coverageTab:"Coverage", historyTab:"History & approvals"};
   $("title").textContent = titles[mode];
   $("workspace").hidden = mode === "historyTab" || mode === "coverageTab";
   $("records").hidden = mode !== "historyTab";
@@ -89,6 +90,7 @@ function render() {
   $("search").placeholder = mode === "unitsTab" ? "Search unit, metric or recipe" : "Search title, ID or prompt";
   const query = $("search").value.toLowerCase();
   const items = pool.filter(i =>
+    (!$("mine").checked || allocation(i)?.assignee.toLowerCase()===nameOfReviewer().toLowerCase()) &&
     (!$("domain").selectedIndex || i.domain === $("domain").value) &&
     (!$("filter").selectedIndex || progress(i) === $("filter").value) &&
     [i.title,i.key,i.prompt,i.search].join(" ").toLowerCase().includes(query));
@@ -100,7 +102,7 @@ function render() {
   for (const item of items) {
     const button = document.createElement("button");
     button.classList.toggle("active", selected === item);
-    button.innerHTML = `<small>${progress(item)==="Complete"?"✓ ":""}${esc(item.key)} · ${esc(item.domain)}</small>${esc(item.title)}`;
+    button.innerHTML = `<small>${progress(item)==="Complete"?"✓ ":""}${esc(item.key)} · ${esc(item.domain)}</small>${esc(item.title)}${allocation(item)?`<small>→ ${esc(allocation(item).assignee)}</small>`:""}`;
     button.onclick = () => {
       selected = item;
       $("status").textContent = "";
@@ -123,14 +125,15 @@ function reference(item) {
 
 function detail() {
   const item = selected, panel = $("detail");
-  if (!item) { panel.textContent = "No matching items."; return; }
+  if (!item) { $("tools").hidden=true; panel.textContent = "No matching items."; return; }
   const key = JSON.stringify([item.key, item.version]);
   if (!drafts.has(key)) drafts.set(key, {assessment:"", revealed:false, section:0, verdict:"", rationale:"", replacement:""});
   const d = drafts.get(key);
+  toolsPanel(item, !item.prompt || d.revealed || progress(item)==="Complete");
   panel.innerHTML = `<div class="row"><small>${esc(item.key)} / ${esc(item.domain)}</small>
     <span class="badge">${progress(item)}</span></div>
     <h2>${esc(item.title)}</h2>
-    <div class="muted">${item.revision?"Draft v"+esc(item.revision)+" · Pack v"+esc(item.packVersion):item.suite?"AIKU evaluation v"+esc(item.suite):"Markdown recipe"} · ${esc(item.version.slice(0,10))} · Read only</div>`;
+    <div class="muted">${item.generated?"Generated practice":item.revision?"Draft v"+esc(item.revision)+" · Pack v"+esc(item.packVersion):item.suite?"AIKU evaluation v"+esc(item.suite):"Markdown recipe"} · ${esc(item.version.slice(0,10))} · Read only</div>`;
   if (item.prompt) {
     panel.innerHTML += `<p class="prompt">${esc(item.prompt)}</p>`;
     if (progress(item)==="Complete") {
@@ -236,7 +239,7 @@ function historyView() {
       <b>Rationale</b><p class="copy">${esc(r.rationale)}</p>
       <details ${r.replacement?"open":""}><summary>Original reference</summary>
       ${item.prompt?reference(item):`<div class="box copy">${esc(section.body)}</div>`}</details>
-      ${r.replacement?`<h3>Proposed replacement · pending</h3><p class="copy">${esc(r.replacement)}</p>`:""}</article>`;
+      ${decisionPanel(r)}</article>`;
   }).join("") || "No reviews submitted yet.";
 }
 
@@ -245,21 +248,101 @@ async function load() {
   selected = data.items.find(i=>i.key===selected?.key);
   units = new Map(data.items.filter(i=>i.revision).map(i=>[i.key,i]));
   for (const i of units.values()) i.search = i.sections.map(s=>[s.metric,s.recipe].join(" ")).join(" ");
-  $("unitsTab").hidden = $("coverageTab").hidden = !units.size;
+  $("practiceTab").hidden = $("unitsTab").hidden = $("coverageTab").hidden = !units.size;
   $("source").textContent = units.size ? "AIKU / Synthetic research packs" :
     data.demo?"Synthetic scenarios / AIKU":"Local knowledge / Markdown";
   domains();
   render();
 }
-for (const id of ["queue","unitsTab","coverageTab","historyTab"]) $(id).onclick = () => navigate(id);
+for (const id of ["queue","practiceTab","unitsTab","coverageTab","historyTab"]) $(id).onclick = () => navigate(id);
 document.addEventListener("click", e => {
   const {unit, pack} = e.target.dataset || {};
   if (unit || pack) navigate("unitsTab", unit, pack);
 });
-for (const id of ["search","domain","filter"]) $(id).oninput = render;
+for (const id of ["search","domain","filter","mine"]) $(id).oninput = render;
 $("name").onchange = () => {
-  if (localStorage.getItem("reviewer")) drafts.clear();
+  if (localStorage.getItem("reviewer")) { drafts.clear(); conversations.clear(); }
   localStorage.setItem("reviewer",nameOfReviewer());
   render();
 };
+const conversations = new Map();
+const allocation = item => data.assignments.find(a=>a.recipe===item.key && a.version===item.version);
+
+async function action(path, fields, output) {
+  output.textContent = "";
+  try {
+    const response = await fetch("/api/"+path, {method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({...fields, reviewer:nameOfReviewer()})});
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || "Request failed.");
+    if (path !== "chat") {
+      await load();
+      $("status").className="ok";
+      $("status").textContent = path==="assign" ? "Assignment updated." : "Decision recorded locally.";
+    }
+    return result;
+  } catch (err) { output.textContent = err.message; }
+}
+
+function toolsPanel(item, allowChat) {
+  const a = allocation(item);
+  const panel = $("tools");
+  panel.hidden = false;
+  panel.innerHTML = `<details><summary>${a?"Assigned to "+esc(a.assignee):"Assign reviewer"}</summary>
+    <form id="assign"><label>SME name<input id="assignee" maxlength="80" required value="${esc(a?.assignee||"")}"></label>
+    <button>Save assignment</button> ${a?'<button type="button" id="clearAssignment">Unassign</button>':""}
+    <span class="error" role="alert" id="assignmentError"></span></form></details>`;
+  if (allowChat) {
+    panel.innerHTML += `<details id="chat"><summary>Ask AIKU · ${esc(data.model||"Local search")}</summary>
+      <p class="muted">${data.model?"Local model response. Verify against the listed sections.":"Search excerpts from this item and its referenced units. Try “evidence” or “hypothesis”."}</p>
+      <div id="transcript" role="log"></div>
+      <form id="ask"><input required maxlength="1200" aria-label="Question" placeholder="What evidence is required?">
+      <button>Ask</button></form><span role="alert" id="chatError" class="error"></span></details>`;
+    const thread = conversations.get(item.version) || [];
+    conversations.set(item.version,thread);
+    const log = $("transcript");
+    function draw() {
+      log.innerHTML = thread.map(turn=>`<b>${esc(turn.question)}</b><p class="copy">${esc(turn.answer)}</p>
+        <p class="muted">${esc(turn.sources.join(" · "))}</p>`).join("");
+      log.scrollTop = log.scrollHeight;
+    }
+    draw();
+    $("ask").onsubmit = async e => {
+      e.preventDefault();
+      const input = e.target.querySelector("input"), button = e.target.querySelector("button");
+      const question = input.value;
+      button.disabled=true;
+      button.textContent="Searching…";
+      const result = await action("chat", {key:item.key,version:item.version,question,
+        history:thread.slice(-3).flatMap(t=>[t.question,t.answer])}, $("chatError"));
+      if(result) {
+        thread.push({question,...result});
+        draw();
+        input.value="";
+      }
+      button.disabled=false;
+      button.textContent="Ask";
+    };
+  }
+  const assign = assignee => action("assign",{key:item.key,version:item.version,assignee}, $("assignmentError"));
+  $("assign").onsubmit = e=>{e.preventDefault();assign($("assignee").value);};
+  if ($("clearAssignment")) $("clearAssignment").onclick = ()=>assign("");
+}
+
+function decisionPanel(r) {
+  if (!r.replacement) return "";
+  const heading = `<h3>Proposed replacement · ${esc(r.outcome||"Pending")}</h3><p class="copy">${esc(r.replacement)}</p>`;
+  if (r.outcome) return heading + `<div class="box">${esc(r.actor)} · ${esc(r.decided)} UTC<br>${esc(r.reason)}</div>`;
+  if (!data.items.some(i=>i.key===r.recipe && i.version===r.version)) return heading+"Outdated version";
+  if (r.reviewer.toLowerCase()===nameOfReviewer().toLowerCase()) return heading+"Awaiting another reviewer.";
+  return heading + `<form data-review="${r.id}"><label>Decision rationale<textarea required maxlength="4000"></textarea></label>
+    <button value="Approved">Approve</button> <button class="reject" value="Rejected">Reject</button>
+    <p class="muted">Final decision for this proposal. AIKU stays unchanged.</p><span class="error" role="alert"></span></form>`;
+}
+$("records").onsubmit = e=>{
+  e.preventDefault();
+  action("decision", {id:Number(e.target.dataset.review), outcome:e.submitter.value,
+    reason:e.target.querySelector("textarea").value}, e.target.querySelector(".error"));
+};
+
 load().catch(() => $("status").textContent = "Cannot load Studio. Check the server and source files.");

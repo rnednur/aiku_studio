@@ -2,6 +2,19 @@
 
 Local SME review prototype for [AIKU](https://github.com/rnednur/aiku). Review a scenario independently, compare it with the published evaluation rubric and record a verdict or a proposed correction. Studio never writes to AIKU or executes network changes.
 
+## v0.3 pilot
+
+If you already imported v0.2, update the branch and restart Studio. The existing snapshot and reviews work without reimport. New SQLite tables are created on first use. Keep the server on loopback. Names are self-declared, so this is a workflow demonstration on one trusted workstation.
+
+1. Enter a reviewer name. In **Practice**, each imported unit has a generated missing-evidence exercise. These 914 template-based cases use the source symptom and hypothesis. They are separate from the 26 curated benchmark cases and should not be used to measure independent model accuracy.
+2. Expand **Assign reviewer**, enter an SME name and save. **Assigned to me** filters the current tab by the reviewer name. Assignments attach to one item version, can be reassigned or removed, and do not enforce access or send notifications.
+3. Enter an assessment and reveal the reference. Open **Ask AIKU** and try “What evidence is required?” or “Competing hypotheses”. Knowledge sections also support questions. Default search returns matching passages from the selected item and exact referenced units. Each response identifies source IDs and version hashes. Chat is temporary and clears on reload.
+4. Choose **Revise**, propose replacement text and submit. Change the reviewer name to a second SME and open **History & approvals**. Inspect the original and replacement, give a reason and approve or reject. Each current proposal gets one final decision. Studio prevents the same reviewer name from deciding their own proposal. Decisions remain local and never publish or execute changes.
+
+### Optional local model chat
+
+With Ollama already running on loopback and a suitable model installed, set AIKU_LOCAL_MODEL to its installed model name when starting Studio. For example, run `AIKU_LOCAL_MODEL=my-installed-model python studio.py` with your model name substituted. Studio sends the question, up to three previous exchanges and selected evidence excerpts to the local Ollama chat API. Use a locally hosted model suitable for your data. Answers can be wrong. Check the cited sections before reviewing. Unset the variable to return to local passage search. Automated tests simulate the model API.
+
 ## Start with the full AIKU corpus
 
 Use Python 3.11+ and Git. From the Studio repository root on macOS or Linux, create an isolated environment and a separate copy of the pinned AIKU repository. The following commands leave any existing AIKU working tree untouched.
@@ -23,7 +36,7 @@ Open http://127.0.0.1:8000. For subsequent starts, activate the environment and 
 1. Enter a reviewer name, search for BENCH-10 and record a hypothesis for one-way audio. Reveal the reference.
 2. Open **ims.voice.media-one-way**. From the section list select **Evidence · e2**. Inspect the recipe, capability, source versions and required scope. Try a competing hypothesis or search Knowledge for **synthetic.voice_direction_gap**.
 3. Submit **Need evidence** with a reason. Open **Coverage** and find **public.ims.voice**. Your reviewed section count should increase by one. The number of linked routes stays the same.
-4. Open **History** to verify the original evidence section and your rationale. Restart Studio to check persistence.
+4. Open **History & approvals** to verify the original evidence section and your rationale. Restart Studio to check persistence.
 
 ### What the importer checks
 
@@ -53,7 +66,7 @@ AIKU_RECIPES=../aiku/examples/evaluation python studio.py
 1. Enter your reviewer name and open the downlink scenario. Write which observations would distinguish demand from a service bottleneck.
 2. Reveal the hypothesis, evidence facets, expected disposition and decision rubric. Check the referenced units and revisions.
 3. Choose Accept, Revise, Unsafe or Need evidence. Explain the verdict. Revise requires replacement text for the decision rubric.
-4. Submit and open History. Compare your independent assessment, the original rubric and any proposed replacement. A completed review records feedback only. Approval and publication are outside this prototype.
+4. Submit and open History. Compare your independent assessment, the original rubric and any proposed replacement. A completed review records feedback only. Decisions stay local and publishing is outside this prototype.
 
 The 26 public synthetic cases in suite v0.3.0 are development examples. Short navigation titles and domain filters are Studio labels. The reference is a static rubric, not a live agent response. Reveal is a UI convention. The browser receives the rubric up front.
 

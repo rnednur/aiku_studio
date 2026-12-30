@@ -67,3 +67,18 @@ progress{width:90px;accent-color:#087669}
 #list button{overflow-wrap:anywhere}
 .box{white-space:pre-wrap}
 @media(max-width:760px){nav{gap:3px;flex-wrap:wrap}nav button{padding:8px 5px;font-size:12px}}
+.content{min-width:0}
+#tools{border:1px solid #dbe2e8;background:white;border-radius:12px;margin-bottom:12px;padding:0 20px;overflow-wrap:anywhere}
+#tools summary{color:#086d62;font-size:14px}
+#tools form{margin:8px 0;padding:0;border:0;display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+#tools input,#tools label{flex:1;min-width:120px}
+#tools .error{width:100%}
+#transcript{max-height:340px;overflow:auto;font-size:14px}
+#transcript .copy{background:#eff6f5;padding:12px;border-radius:10px}
+.mine{grid-column:span 2;display:flex;align-items:center;gap:8px;color:#436070}
+.mine input{width:auto;margin:0}
+.reject{background:#963e30}
+nav{flex-wrap:wrap}
+@media(max-width:950px){header div{flex-wrap:wrap}nav{margin:auto}}
+#list small{overflow-wrap:anywhere}
+#tools button:disabled{opacity:.65;cursor:wait}

@@ -1,6 +1,7 @@
 """Local, single-reviewer AIKU Knowledge Studio."""
 from benchmark import CACHE, load_suite
 from knowledge import INDEX
+from workflow import change, initialize, practice
 import hashlib
 import json
 import os
@@ -48,6 +49,7 @@ def connect(db):
         reviewer TEXT, verdict TEXT, rationale TEXT, replacement TEXT, snapshot TEXT, assessment TEXT,
         created TEXT DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(source,recipe,version,section,reviewer))""")
+    initialize(con)
     return con
 
 
@@ -80,6 +82,11 @@ def submit(con, source, items, data):
              change, json.dumps(item, ensure_ascii=False), assessment))
 
 
+def workspace(directory):
+    items = catalog(directory)
+    return items + [practice(i) for i in items if i.get("revision")]
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, status, data, mime="application/json"):
         if not isinstance(data, bytes):
@@ -107,17 +114,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/api/studio":
             return self.reply(404, {})
         with closing(connect(self.server.db)) as con:
-            rows = con.execute("SELECT * FROM reviews WHERE source=? ORDER BY id DESC",
+            rows = con.execute("SELECT reviews.*, decisions.actor, outcome, reason, decided FROM reviews LEFT JOIN decisions ON review_id=reviews.id WHERE source=? ORDER BY id DESC",
                                (self.server.source,))
             reviews = [dict(row) for row in rows]
             for review in reviews:
                 review.pop("source")
                 review["snapshot"] = json.loads(review["snapshot"])
-            self.reply(200, dict(items=catalog(self.server.directory), reviews=reviews,
+            assignments = [dict(row) for row in con.execute(
+                "SELECT recipe,version,assignee,actor,updated FROM assignments WHERE source=?",
+                (self.server.source,))]
+            self.reply(200, dict(items=workspace(self.server.directory), reviews=reviews,
+                                 assignments=assignments, model=os.getenv("AIKU_LOCAL_MODEL"),
                                  demo=self.server.demo, verdicts=VERDICTS))
 
     def do_POST(self):
-        if not self.allowed() or self.path != "/api/reviews" or self.headers.get_content_type() != "application/json":
+        if not self.allowed() or self.path not in ("/api/reviews", "/api/assign", "/api/decision", "/api/chat") or self.headers.get_content_type() != "application/json":
             return self.reply(403, {})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -125,9 +136,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(413, {"error": "Review exceeds 128 KiB."})
             data = json.loads(self.rfile.read(length))
             with closing(connect(self.server.db)) as con:
-                submit(con, self.server.source, catalog(self.server.directory), data)
+                items = workspace(self.server.directory)
+                if self.path == "/api/reviews":
+                    submit(con, self.server.source, items, data)
+                else:
+                    result = change(con, self.server.source, items, data, self.path)
+                    if result:
+                        return self.reply(200, result)
         except sqlite3.IntegrityError:
-            return self.reply(409, {"error": "You already reviewed this section at this version."})
+            return self.reply(409, {"error": "This review or decision already exists."})
         except ValueError as exc:
             return self.reply(400, {"error": str(exc)})
         self.reply(201, {"saved": True})
