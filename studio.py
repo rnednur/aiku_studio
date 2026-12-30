@@ -1,5 +1,6 @@
 """Local, single-reviewer AIKU Knowledge Studio."""
 from benchmark import CACHE, load_suite
+from knowledge import INDEX
 import hashlib
 import json
 import os
@@ -15,6 +16,8 @@ ASSETS = {"/": "index.html", "/studio.js": "studio.js", "/style.css": "style.css
 
 
 def catalog(directory):
+    if directory == CACHE and INDEX.is_file():
+        return json.loads(INDEX.read_text(encoding="utf-8"))
     if (directory / "tasks.json").exists():
         return load_suite(directory)
     items = []
@@ -136,7 +139,7 @@ def server(directory, db, port=8000):
         raise ValueError("Run python benchmark.py first or set AIKU_RECIPES")
     http = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     http.directory, http.db = directory, db
-    http.demo = (directory / "tasks.json").exists()
+    http.demo = (directory / "tasks.json").exists() or (directory == CACHE and INDEX.is_file())
     http.source = "demo" if http.demo else str(directory)
     return http
 
