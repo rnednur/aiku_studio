@@ -1,0 +1,148 @@
+"""Local, single-reviewer AIKU Knowledge Studio."""
+from benchmark import CACHE, load_suite
+import hashlib
+import json
+import os
+import re
+import sqlite3
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+VERDICTS = ("Accept", "Revise", "Unsafe", "Need evidence")
+ASSETS = {"/": "index.html", "/studio.js": "studio.js", "/style.css": "style.css"}
+
+
+def catalog(directory):
+    if (directory / "tasks.json").exists():
+        return load_suite(directory)
+    items = []
+    for path in sorted(directory.rglob("*.md")):
+        if not path.resolve().is_relative_to(directory.resolve()) or path.is_symlink():
+            continue
+        key = path.relative_to(directory).as_posix()
+        raw = path.read_text(encoding="utf-8")
+        title = re.search(r"^# (.+)$", raw, re.M)
+        # Keep Markdown as plain text. Only level-two headings split review targets.
+        parts = re.split(r"^## (.+)$", raw, flags=re.M)
+        sections = [{"name": parts[i].strip(), "body": parts[i+1].strip()}
+                    for i in range(1, len(parts), 2)]
+        intro = parts[0].replace(title[0], "", 1).strip() if title else parts[0].strip()
+        if intro or not sections:
+            sections.insert(0, {"name": "Overview", "body": intro})
+        items.append(dict(key=key, domain=key.split("/")[0] if "/" in key else "General",
+                          title=title[1].strip() if title else path.stem,
+                          version=hashlib.sha256(raw.encode()).hexdigest(), sections=sections))
+    return items
+
+
+def connect(db):
+    con = sqlite3.connect(db)
+    con.row_factory = sqlite3.Row
+    con.execute("""CREATE TABLE IF NOT EXISTS reviews (
+        id INTEGER PRIMARY KEY, source TEXT, recipe TEXT, version TEXT, section INTEGER,
+        reviewer TEXT, verdict TEXT, rationale TEXT, replacement TEXT, snapshot TEXT, assessment TEXT,
+        created TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(source,recipe,version,section,reviewer))""")
+    return con
+
+
+def submit(con, source, items, data):
+    if not isinstance(data, dict) or any(not isinstance(data.get(k), str) for k in
+            ("key", "version", "reviewer", "verdict", "rationale", "replacement")):
+        raise ValueError("Invalid review fields.")
+    item = next((i for i in items if i["key"] == data["key"]), None)
+    if not item or item["version"] != data["version"]:
+        raise ValueError("Recipe changed. Reload before reviewing.")
+    index = data.get("section")
+    if type(index) is not int or not 0 <= index < len(item["sections"]):
+        raise ValueError("Select a section.")
+    reviewer, verdict = data["reviewer"].strip(), data["verdict"]
+    reason, change = data["rationale"].strip(), data["replacement"].strip()
+    if not reviewer or len(reviewer) > 80 or verdict not in VERDICTS or not reason:
+        raise ValueError("Provide a name, verdict and rationale.")
+    if verdict == "Revise" and (not change or change == item["sections"][index]["body"]):
+        raise ValueError("Enter a revised section.")
+    if verdict != "Revise" and change:
+        raise ValueError("Only revisions can propose changes.")
+    assessment = data.get("assessment", "")
+    if not isinstance(assessment, str) or ("prompt" in item and not assessment.strip()):
+        raise ValueError("An independent assessment is required.")
+    with con:
+        con.execute("""INSERT INTO reviews
+            (source,recipe,version,section,reviewer,verdict,rationale,replacement,snapshot,assessment)
+            VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (source, item["key"], item["version"], index, reviewer, verdict, reason,
+             change, json.dumps(item, ensure_ascii=False), assessment))
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, status, data, mime="application/json"):
+        if not isinstance(data, bytes):
+            data = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def allowed(self):
+        hosts = {f"{name}:{self.server.server_port}" for name in ("localhost", "127.0.0.1")}
+        host = self.headers.get("Host")
+        return host in hosts and self.headers.get("Origin", "http://" + str(host)) == "http://" + str(host)
+
+    def do_GET(self):
+        if not self.allowed():
+            return self.reply(403, {})
+        if self.path in ASSETS:
+            path = ROOT / "web" / ASSETS[self.path]
+            mime = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
+            return self.reply(200, path.read_bytes(), mime[path.suffix])
+        if self.path != "/api/studio":
+            return self.reply(404, {})
+        with closing(connect(self.server.db)) as con:
+            rows = con.execute("SELECT * FROM reviews WHERE source=? ORDER BY id DESC",
+                               (self.server.source,))
+            reviews = [dict(row) for row in rows]
+            for review in reviews:
+                review.pop("source")
+                review["snapshot"] = json.loads(review["snapshot"])
+            self.reply(200, dict(items=catalog(self.server.directory), reviews=reviews,
+                                 demo=self.server.demo, verdicts=VERDICTS))
+
+    def do_POST(self):
+        if not self.allowed() or self.path != "/api/reviews" or self.headers.get_content_type() != "application/json":
+            return self.reply(403, {})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 131072:
+                return self.reply(413, {"error": "Review exceeds 128 KiB."})
+            data = json.loads(self.rfile.read(length))
+            with closing(connect(self.server.db)) as con:
+                submit(con, self.server.source, catalog(self.server.directory), data)
+        except sqlite3.IntegrityError:
+            return self.reply(409, {"error": "You already reviewed this section at this version."})
+        except ValueError as exc:
+            return self.reply(400, {"error": str(exc)})
+        self.reply(201, {"saved": True})
+
+
+def server(directory, db, port=8000):
+    directory = directory.resolve()
+    if not directory.is_dir():
+        raise ValueError("Run python benchmark.py first or set AIKU_RECIPES")
+    http = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    http.directory, http.db = directory, db
+    http.demo = (directory / "tasks.json").exists()
+    http.source = "demo" if http.demo else str(directory)
+    return http
+
+
+if __name__ == "__main__":
+    with server(Path(os.getenv("AIKU_RECIPES", CACHE)),
+                ROOT / "studio.sqlite3", int(os.getenv("PORT", "8000"))) as app:
+        print(f"Studio running at http://127.0.0.1:{app.server_port}", flush=True)
+        app.serve_forever()
