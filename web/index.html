@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIKU Knowledge Studio</title>
+<link rel="stylesheet" href="/style.css">
+<header><div>
+<svg viewBox="0 0 36 36" width="35" aria-hidden="true"><path fill="#64e5cb" d="M1 28 15 4h6L7 28zm10 0 12-20 12 20h-7l-5-9-5 9z"/></svg>
+<strong>AIKU</strong> Knowledge Studio
+<nav><button id="queue">Review queue</button><button id="historyTab">History</button></nav>
+</div></header>
+<main>
+<div class="heading"><div><small id="source"></small><h1 id="title">Review queue</h1></div>
+<label>Reviewer<input id="name" maxlength="80" placeholder="Enter your name" autocomplete="name"></label></div>
+<p id="status" role="status"></p>
+<div id="workspace">
+<aside>
+<div class="filters"><input type="search" id="search" aria-label="Search cases" placeholder="Search by title, ID or prompt">
+<select id="domain" aria-label="Domain"></select>
+<select id="filter" aria-label="Progress"><option>All states</option><option>Pending</option><option>Complete</option></select></div>
+<div id="count"></div><div id="list"></div>
+</aside>
+<article id="detail"></article>
+</div>
+<section id="records" hidden></section>
+</main>
+<script src="/studio.js"></script>
+</html>
