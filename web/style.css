@@ -57,3 +57,13 @@ nav button{padding:10px}
 article{padding:18px}
 .heading{margin:16px 0}
 }
+.link{background:none;color:#00695e;text-align:left;padding:3px 0;overflow-wrap:anywhere}
+.link:hover{text-decoration:underline}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+th,td{padding:12px;border-bottom:1px solid #dbe2e8;white-space:nowrap}
+th{color:#557083;font-size:13px;background:#f4f6f8}
+progress{width:90px;accent-color:#087669}
+#list button{overflow-wrap:anywhere}
+.box{white-space:pre-wrap}
+@media(max-width:760px){nav{gap:3px;flex-wrap:wrap}nav button{padding:8px 5px;font-size:12px}}
