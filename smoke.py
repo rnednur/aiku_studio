@@ -14,6 +14,17 @@ def exercise(page, url):
     page.wait_for_selector("#assessment")
     assert page.locator("#list button").count() == 26
     page.fill("#name", "Test")
+    if page.locator("#unitsTab").is_visible():
+        page.click("#coverageTab")
+        assert page.locator("tbody tr").count() == 16
+        page.click("#queue")
+        page.fill("#search", "BENCH-10")
+        page.fill("#assessment", "Check receiver reports")
+        page.click("#reveal")
+        page.click('[data-unit="ims.voice.media-one-way"]')
+        page.select_option("#section", index=3)
+        page.get_by_text("synthetic.voice_direction_gap", exact=False).first.wait_for()
+        page.click("#queue")
     page.fill("#assessment", "Request offered demand")
     page.click("#reveal")
     page.select_option("#verdict", "Revise")
