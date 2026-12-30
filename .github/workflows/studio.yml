@@ -1,0 +1,31 @@
+name: Studio integration
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: rnednur/aiku
+          ref: 9e5c4200484ce76d4934e7aa9187d26993ab01bb
+          path: private/aiku
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ./private/aiku playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python benchmark.py
+      - run: python -m unittest -v
+        env:
+          AIKU_ROOT: private/aiku
+      - run: python knowledge.py private/aiku
+      - run: python smoke.py
