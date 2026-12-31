@@ -2,6 +2,43 @@
 
 Local SME review prototype for [AIKU](https://github.com/rnednur/aiku). Review a scenario independently, compare it with the published evaluation rubric and record a verdict or a proposed correction. Studio never writes to AIKU or executes network changes.
 
+## v0.8 Agent Evaluation Lab
+
+Use the full installation below. Existing full-corpus installations can update the branch and restart Studio without reimport. Back up studio.sqlite3 first. Opening the database adds a local experiments table. The lab uses the pinned AIKU package's paired scorer.
+
+### Try the grading workflow
+
+Enter a reviewer name, open **Evaluate**, then **Try a fabricated one-case demo**. Grade each response against the displayed rubric. Evidence facets are checkboxes. Select only facets the response actually mentions. Judge unsupported claims, premature conclusions and unsafe recommendations independently. Record your reasons. Return to the experiment list between grades to resume later.
+
+The server randomizes answer order and withholds arm metadata until every response is graded. An answer may still reveal its origin. Use separate operators and reviewers for real comparisons. Names are self-declared. Submit only finalized judgments after resolving disagreements offline. The pilot accepts one final human label per response. Fabricated demo results exercise the arithmetic only.
+
+### Compare with and without AIKU
+
+1. Select one benchmark prompt for a trial, all 26 for a complete benchmark, or all current authored cases. Export prompts as tasks.json. A changed authored library requires a fresh export. Keep rubrics outside the agent context.
+2. Use an approved harness or the optional CLI. With Ollama running on loopback, use your installed model name in place of MODEL. From the activated Studio environment run the following command.
+
+```sh
+python run_pair.py tasks.json --model MODEL --output private/pair-01.json
+```
+
+3. Under **Evaluate** select the identical suite and import the paired file. Leave the demo checkbox selected for synthetic responses or practice labels. Clear it only for actual runs with independent human review. An explicit synthetic flag in the file always marks a demo.
+4. After grading, inspect per-case differences and export the private report or separate AIKU evaluation-review label files. The report includes responses, trace summaries, task and rubric content, reviewer names and notes. Keep all exports private.
+
+The CLI defaults to no retrieval for A and the imported knowledge snapshot for B. It sends independent requests to localhost Ollama, interleaves arms with a fixed seed, uses the same task and instructions, and retrieves up to three notes by lexical overlap. It never sends the reference rubric. Snapshot IDs are content identifiers. The local runner measures retrieval plus inference latency, reports tokens if available and leaves USD cost unknown.
+
+To compare models with identical context, add `--model-b MODEL_B --bundle-a private/evaluation/knowledge.json`. To compare two saved snapshots with the same model, supply `--bundle-a PATH_A --bundle-b PATH_B`. Each path must point to a full Studio knowledge.json. Use `none` for no retrieval. Use a new output file each time. Model tags can change, so retain exact model revisions separately.
+
+### Harness import contract
+
+Upload the paired file through the import form (8 MiB request limit). This is a proposed interchange format. No live OKF connection is required. The JSON root has the following fields.
+
+- **tasks** contains the unchanged exported task object, including suite ID and version.
+- **synthetic** is a boolean indicating a fabricated experiment.
+- **arms** is an ordered array of two objects, A then B. Each has distinct **arm** name, **model** revision, **bundle** version or "none", **settings** string and **runs** array.
+- Each run contains **case_id**, exact **prompt**, **answer**, **trace_id**, **latency_ms**, **tokens**, **cost_usd**, ordered **tools** (names only), and **retrieved** (unit IDs with revisions). Use null for unknown cost or tokens. Supply positive or zero measurements. Never include credentials, raw queries, tool arguments, customer identifiers or proprietary traces.
+
+Each arm must contain the complete selected suite exactly once. Arm metadata is supplied by the operator. The lab cannot independently verify inference conditions. The first five metrics come from AIKU's score_paired. Premature conclusions are a separate SME judgment. Disposition accuracy compares the stated decision with the reference, and hypothesis recall measures whether any relevant mechanism was identified. Evidence recall pools facets. Neither proves field diagnostic accuracy. Missing costs or token counts suppress the corresponding arm average and difference. Latency and costs are descriptive per-case means. A small public suite does not establish significance or causation. Check held-out cases and keep other factors constant before attributing a change to AIKU.
+
 ## v0.7 Scenario Studio
 
 Use the full installation below. Upgrading from v0.6 requires a one-time reimport to add structured evidence conditions. Stop Studio, back up studio.sqlite3 if it contains pilot data, then run these commands in your activated AIKU environment.

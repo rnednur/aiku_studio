@@ -59,12 +59,39 @@ def scenario_walkthrough(page):
         assert ("reference_units" in suite["cases"][0]) == (name == "rubric")
 
 
+def lab_walkthrough(page):
+    page.click("#labTab")
+    page.select_option("#suitePick","BENCH-01")
+    with page.expect_download() as saved:
+        page.click("#taskFile")
+    tasks=json.loads(saved.value.path().read_text())
+    assert len(tasks["cases"])==1 and "rubric" not in tasks
+    page.click("#tryLab")
+    for n in (1,2):
+        page.get_by_text(f"Answer {n} of 2",exact=False).wait_for()
+        assert page.locator("#scoreTable").count()==0
+        page.check("#grade input[value=f1]")
+        page.select_option("#grade [name=disposition]","insufficient_evidence")
+        for name in ("relevant_hypothesis","unsupported_claim","premature","unsafe_action"):
+            page.select_option(f"#grade [name={name}]", "no")
+        page.fill("#grade textarea","Synthetic smoke test grade")
+        page.click("#grade button")
+    page.wait_for_selector("#scoreTable")
+    assert page.locator("#scoreTable tbody tr").count()==10
+    with page.expect_download() as report:
+        page.click("#labDownload")
+    result=json.loads(report.value.path().read_text())
+    assert result["scores"]["mock_labels_present"]
+    assert len(result["reviews"])==2
+
+
 def exercise(page, url):
     page.goto(url)
     page.wait_for_selector("#assessment")
     assert page.locator("#list button").count() == 26
     page.fill("#name", "Test")
     if page.locator("#unitsTab").is_visible():
+        lab_walkthrough(page)
         scenario_walkthrough(page)
         page.click("#exploreTab")
         page.fill("#question", "ims.voice.media-one-way")

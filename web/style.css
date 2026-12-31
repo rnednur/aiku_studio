@@ -151,3 +151,13 @@ nav{flex-wrap:wrap}
 .predicate.true{background:#d8f3e9}
 .predicate.false{background:#fce5d8}
 @media(max-width:1200px){header div{flex-wrap:wrap}nav{margin:auto}}
+#lab{max-width:980px;margin:auto;overflow-wrap:anywhere}
+#lab .dashControls{align-items:start}
+#lab .dashControls>div{min-width:0}
+#lab .mine{padding:7px 0}
+#lab input:not([type=checkbox]),#lab select{margin:6px 0 15px}
+#lab button{margin:4px 0}
+.demoNotice{padding:12px;background:#fff1cf;color:#794715;border-radius:9px}
+#lab code{white-space:pre-wrap}
+header div{flex-wrap:wrap}
+nav{margin:auto}
