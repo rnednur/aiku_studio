@@ -32,6 +32,21 @@ def exercise(page, url):
         page.fill("#ask input", "evidence")
         page.click("#ask button")
         page.wait_for_selector("#transcript b")
+        page.click("#dashboardTab")
+        page.wait_for_selector("#inspectUnit")
+        assert page.locator("#inspectUnit option").count() == 914
+        assert page.locator(".level").count() == 6
+        page.select_option("#inspectUnit", "ims.voice.media-one-way")
+        page.locator(".path").first.wait_for()
+        page.click("#validation summary")
+        for key in ("vendor", "product", "release", "technology", "reference"):
+            page.fill(f"#validateUnit [name={key}]", "demo")
+        page.click("#validateUnit button[value=save]")
+        page.get_by_text("Validation references · 1 event in selected scope", exact=True).wait_for()
+        page.select_option("#dashPack", "public.ims.voice")
+        assert page.locator("#inspectUnit option").count() == 54
+        page.select_option("#gapFilter", "Disagreement")
+        page.get_by_text("No matching units.", exact=True).wait_for()
         page.click("#coverageTab")
         assert page.locator("tbody tr").count() == 16
         page.click("#queue")

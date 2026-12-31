@@ -86,3 +86,17 @@ nav{flex-wrap:wrap}
 #signals p,#traces p{font-size:14px}
 #records pre{font-size:13px;padding:16px;background:#eef3f5;overflow-wrap:anywhere}
 #draftChange{margin:0 0 14px}
+.tiles,.dashControls,.path,.level{display:grid;gap:14px;align-items:center}
+.tiles{grid-template-columns:repeat(4,1fr);margin-bottom:20px}
+.tiles div{border-radius:12px;padding:18px;background:#123346;color:white}
+.tiles small{color:#99e6d8;display:block}
+.tiles strong{font-size:23px}
+.dashControls{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dashControls label{min-width:0}
+#dashboard select,#dashboard input{margin:6px 0 14px}
+.level{background:#f3f7f8;color:#163447;width:100%;grid-template-columns:220px 1fr 40px;text-align:left;margin-bottom:4px}
+.level progress{width:100%;min-width:0}
+.path{grid-template-columns:1fr 2fr 2fr;margin-bottom:6px}
+.path span{background:#e4f3f0;padding:10px;border-radius:7px;font-size:13px}
+.path span+span:before{content:"→ ";color:#087669}
+@media(max-width:850px){.tiles{grid-template-columns:1fr 1fr}.tiles strong{font-size:18px}.level{grid-template-columns:1fr 70px 30px}.dashControls,.path{grid-template-columns:minmax(0,1fr)}.path{gap:2px;margin-bottom:16px}.path span+span:before{content:"↓ "}}

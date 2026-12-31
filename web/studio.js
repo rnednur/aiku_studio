@@ -78,12 +78,14 @@ function coverageView() {
 }
 
 function render() {
-  const titles = {practiceTab:"Generated practice cases", queue:"Review queue", unitsTab:"Knowledge units", coverageTab:"Coverage", historyTab:"History & approvals"};
+  const titles = {dashboardTab:"Knowledge readiness", practiceTab:"Generated practice cases", queue:"Review queue", unitsTab:"Knowledge units", coverageTab:"Coverage", historyTab:"History & approvals"};
   $("title").textContent = titles[mode];
-  $("workspace").hidden = mode === "historyTab" || mode === "coverageTab";
+  $("dashboard").hidden = mode !== "dashboardTab";
+  $("workspace").hidden = mode === "dashboardTab" || mode === "historyTab" || mode === "coverageTab";
   $("records").hidden = mode !== "historyTab";
   $("coverage").hidden = mode !== "coverageTab";
   for (const id of Object.keys(titles)) $(id).classList.toggle("active", id===mode);
+  if (mode === "dashboardTab") return showDashboard();
   if (mode === "historyTab") return historyView();
   if (mode === "coverageTab") return coverageView();
   const pool = collection();
@@ -267,13 +269,13 @@ async function load() {
   selected = data.items.find(i=>i.key===selected?.key);
   units = new Map(data.items.filter(i=>i.revision).map(i=>[i.key,i]));
   for (const i of units.values()) i.search = i.sections.map(s=>[s.metric,s.recipe].join(" ")).join(" ");
-  $("practiceTab").hidden = $("unitsTab").hidden = $("coverageTab").hidden = !units.size;
+  $("dashboardTab").hidden = $("practiceTab").hidden = $("unitsTab").hidden = $("coverageTab").hidden = !units.size;
   $("source").textContent = units.size ? "AIKU / Synthetic research packs" :
     data.demo?"Synthetic scenarios / AIKU":"Local knowledge / Markdown";
   domains();
   render();
 }
-for (const id of ["queue","practiceTab","unitsTab","coverageTab","historyTab"]) $(id).onclick = () => navigate(id);
+for (const id of ["dashboardTab","queue","practiceTab","unitsTab","coverageTab","historyTab"]) $(id).onclick = () => navigate(id);
 document.addEventListener("click", e => {
   const {unit, pack} = e.target.dataset || {};
   if (e.target.dataset?.export) proposalExport(data.reviews.find(r=>r.id===Number(e.target.dataset.export)));

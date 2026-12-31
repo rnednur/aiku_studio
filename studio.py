@@ -3,6 +3,7 @@ from benchmark import CACHE, load_suite
 from knowledge import INDEX
 from workflow import change, initialize, practice
 import triage
+import readiness
 import hashlib
 import json
 import os
@@ -14,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 VERDICTS = ("Accept", "Revise", "Unsafe", "Need evidence")
-ASSETS = {"/": "index.html", "/studio.js": "studio.js", "/style.css": "style.css"}
+ASSETS = {"/dashboard.js": "dashboard.js", "/": "index.html", "/studio.js": "studio.js", "/style.css": "style.css"}
 
 
 def catalog(directory):
@@ -52,6 +53,7 @@ def connect(db):
         UNIQUE(source,recipe,version,section,reviewer))""")
     initialize(con)
     triage.initialize(con)
+    readiness.initialize(con)
     return con
 
 
@@ -141,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
                                  demo=self.server.demo, verdicts=VERDICTS))
 
     def do_POST(self):
-        if not self.allowed() or self.path not in ("/api/reviews", "/api/assign", "/api/decision", "/api/chat", "/api/profile", "/api/trace") or self.headers.get_content_type() != "application/json":
+        if not self.allowed() or self.path not in ("/api/reviews", "/api/assign", "/api/decision", "/api/chat", "/api/profile", "/api/trace", "/api/readiness", "/api/validation") or self.headers.get_content_type() != "application/json":
             return self.reply(403, {})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -150,7 +152,13 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             with closing(connect(self.server.db)) as con:
                 items = workspace(self.server.directory)
-                if self.path in ("/api/profile", "/api/trace"):
+                if self.path == "/api/readiness":
+                    if not isinstance(data, dict):
+                        raise ValueError("Invalid request.")
+                    return self.reply(200, readiness.dashboard(con, self.server.source, items, data.get("scope")))
+                elif self.path == "/api/validation":
+                    readiness.record(con, self.server.source, items, data)
+                elif self.path in ("/api/profile", "/api/trace"):
                     triage.update(con, self.server.source, items, data, self.path)
                 elif self.path == "/api/reviews":
                     submit(con, self.server.source, items, data)

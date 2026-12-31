@@ -7,7 +7,7 @@
 <header><div>
 <svg viewBox="0 0 36 36" width="35" aria-hidden="true"><path fill="#64e5cb" d="M1 28 15 4h6L7 28zm10 0 12-20 12 20h-7l-5-9-5 9z"/></svg>
 <strong>AIKU</strong> Knowledge Studio
-<nav><button id="queue">Review queue</button><button hidden id="practiceTab">Practice</button><button id="unitsTab" hidden>Knowledge</button><button id="coverageTab" hidden>Coverage</button><button id="historyTab">History &amp; approvals</button></nav>
+<nav><button id="queue">Review queue</button><button hidden id="practiceTab">Practice</button><button id="unitsTab" hidden>Knowledge</button><button id="dashboardTab" hidden>Readiness</button><button id="coverageTab" hidden>Coverage</button><button id="historyTab">History &amp; approvals</button></nav>
 </div></header>
 <main>
 <div class="heading"><div><small id="source"></small><h1 id="title">Review queue</h1></div>
@@ -22,7 +22,8 @@
 </aside>
 <div class="content"><section id="tools" hidden></section><article id="detail"></article></div>
 </div>
-<section id="coverage" hidden></section><section id="records" hidden></section>
+<section id="dashboard" hidden></section><section id="coverage" hidden></section><section id="records" hidden></section>
 </main>
+<script src="/dashboard.js"></script>
 <script src="/studio.js"></script>
 </html>

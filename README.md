@@ -2,6 +2,33 @@
 
 Local SME review prototype for [AIKU](https://github.com/rnednur/aiku). Review a scenario independently, compare it with the published evaluation rubric and record a verdict or a proposed correction. Studio never writes to AIKU or executes network changes.
 
+## v0.5 readiness dashboard
+
+After a full import, open **Readiness**. Existing v0.4 users can update the branch and restart Studio without rebuilding the snapshot. Back up your local SQLite file before upgrading. Startup of the first database connection adds the validation log.
+
+Choose a pack and inspect a unit, for example **public.ims.voice** and **ims.voice.media-one-way**. Follow the metric and recipe paths to find other units using the same recipe. Click a maturity bar or select a gap to narrow the unit list. Select **Disagreement** to compare SME verdicts and rationales for the same section and version.
+
+The dashboard uses these pilot rules. Only knowledge units count. Benchmark cases, practice exercises, earlier versions and stale approvals cannot raise a score.
+
+| Level | What Studio counts |
+|---|---|
+| L0 Draft | No source reference listed |
+| L1 Sources listed | A populated source section. Source accuracy still needs review. |
+| L2 SME accepted | Every section has an Accept verdict and no other verdict. Unsafe unit traces prevent L2 and above. |
+| L3 Data validated | L2 plus a synthetic route and vendor mapping reference for every required evidence section, followed by a data validation record |
+| L4 Operationally validated | L3 plus a later operational validation record |
+| L5 Policy qualified | L4 plus a later external policy qualification record |
+
+Agreement counts sections with identical verdicts from at least two distinct normalized reviewer names, divided by all sections with at least two such names. Reviewers can agree that a section is unsafe. Names are self-declared. A single name never establishes agreement.
+
+### Record validation references
+
+Enter a reviewer name. Expand **Validation references** under the selected unit. Use an exact vendor, product, release and technology combination and opaque evidence IDs. For a local test use synthetic values. Record a mapping for each required section, followed by data, operations and policy references. The dashboard selects the saved scope. Without a scope the highest possible level is L2.
+
+References are local attestations. Studio does not fetch external documents, authenticate reviewers, verify the underlying evidence or grant network access. A mapping reference should identify a reviewed vendor overlay with document revision, source definition and harness recipe mapping. Do not paste credentials, raw queries, customer data or proprietary mapping content.
+
+The log is append-only. Changing or withdrawing a reference invalidates downstream records until fresh references are entered in order. Exact scope and snapshot version must match. Reimporting changed knowledge starts a new assessment. A shared recipe is a dependency worth checking, not proof of a shared failure.
+
 ## v0.4 review workflow
 
 Existing installations can update the feature branch and restart Studio. No snapshot rebuild is required. The local SQLite database gains expertise, trace and review-link tables when opened. Back up the database before upgrading if your pilot records matter.
