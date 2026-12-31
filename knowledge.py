@@ -42,6 +42,8 @@ def unit_item(manifest, unit, routes):
     # The hash already covers the full unit and routes. Enrich display fields
     # after computing it so existing versioned reviews stay attached.
     for section, ev in zip(sections[1:], unit["evidence"]):
+        if "metric" in section:
+            section["condition"] = ev["condition"]
         section["routeVersion"] = routes.get(ev["id"], {}).get("recipe_version")
     return dict(networkDomain=unit.get("domain"), parameters=unit.get("parameters", []),
                 actions=unit["interventions"], key=unit["id"], title=unit["title"], revision=unit["revision"],

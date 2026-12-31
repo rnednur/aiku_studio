@@ -10,12 +10,62 @@ from benchmark import CACHE
 from studio import server
 
 
+def scenario_walkthrough(page):
+    page.click("#scenarioTab")
+    page.click("#newScenario")
+    page.fill("#caseTitle", "Slow download on a shared path")
+    page.fill("#casePrompt", "A synthetic cohort reports slow downloads. What else would you check?")
+    for pack, unit, text in [
+        ("public.nr.dl-throughput", "nr.dl.prb-congestion", "Download performance is below baseline."),
+        ("public.transport.core", "net.path.transport-boundary-loss", "A transport anomaly is reported."),
+    ]:
+        page.select_option("#casePack", pack)
+        page.select_option("#caseUnit", unit)
+        page.click("#addUnit")
+        page.select_option("#caseMetric", "dl_throughput_below_baseline" if "nr." in pack else "path_anomaly_observed")
+        page.click("#addMetric")
+        page.locator("#chosenMetrics input[name=text]").last.fill(text)
+    page.fill("#caseRationale", "Require independent confirmation across the path.")
+    page.click("#freezeCase")
+    page.click("[data-start]")
+    page.wait_for_selector("#stepForm")
+    assert page.locator(".stepCard").count() == 1
+    assert "transport anomaly" not in page.inner_text("#scenarioStudio")
+    page.select_option("#stageDecision", "insufficient_evidence")
+    page.fill("#reasoning", "Compare against served demand.")
+    page.click("#stepForm button")
+    page.get_by_text("A transport anomaly is reported.", exact=True).wait_for()
+    page.reload()
+    page.click("#scenarioTab")
+    page.click("[data-attempt]")
+    page.select_option("#stageDecision", "insufficient_evidence")
+    page.fill("#reasoning", "Check path direction and time alignment.")
+    page.click("#stepForm button")
+    page.wait_for_selector("#downloadRun")
+    with page.expect_download() as saved:
+        page.click("#downloadRun")
+    replay = json.loads(saved.value.path().read_text())
+    assert len(replay["baseline"]) == 2
+    assert len({unit["pack"] for unit in replay["units"]}) == 2
+    page.click("#library")
+    page.click("[data-regress]")
+    page.get_by_text("Baseline matched", exact=True).wait_for()
+    page.click("#scenarioStudio summary")
+    for name in ("tasks", "rubric"):
+        with page.expect_download() as exported:
+            page.click(f"[data-suite={name}]")
+        suite = json.loads(exported.value.path().read_text())
+        assert len(suite["cases"]) == 1
+        assert ("reference_units" in suite["cases"][0]) == (name == "rubric")
+
+
 def exercise(page, url):
     page.goto(url)
     page.wait_for_selector("#assessment")
     assert page.locator("#list button").count() == 26
     page.fill("#name", "Test")
     if page.locator("#unitsTab").is_visible():
+        scenario_walkthrough(page)
         page.click("#exploreTab")
         page.fill("#question", "ims.voice.media-one-way")
         page.locator("#mapPanel [data-unit='ims.voice.media-one-way']").wait_for()

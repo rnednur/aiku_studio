@@ -139,3 +139,15 @@ nav{flex-wrap:wrap}
 .branches{display:grid;grid-template-columns:1fr 1fr}
 .branches:before,.branches button:before,.branches button[aria-pressed=true]:after{display:none}
 }
+#scenarioStudio{max-width:920px;margin:auto;overflow-wrap:anywhere}
+#scenarioStudio input,#scenarioStudio select{margin:6px 0 14px}
+#scenarioStudio fieldset,.stepCard{border:1px solid #cddbe5;border-radius:10px;margin:18px 0;padding:18px;min-width:0}
+#scenarioStudio legend{font:600 13px monospace;color:#176257;max-width:100%}
+#scenarioStudio button:disabled{opacity:.5;cursor:default}
+.attempt{margin-top:12px;padding-top:12px;border-top:1px solid #e1e6ec}
+.stepCard{background:#f7fafb;border-left:4px solid #168470}
+.stepCard h3{margin:6px 0 12px}
+.predicate{font-size:13px;background:#e2ebf1;margin:4px 0;padding:6px 10px;border-radius:5px}
+.predicate.true{background:#d8f3e9}
+.predicate.false{background:#fce5d8}
+@media(max-width:1200px){header div{flex-wrap:wrap}nav{margin:auto}}

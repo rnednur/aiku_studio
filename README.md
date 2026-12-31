@@ -2,6 +2,32 @@
 
 Local SME review prototype for [AIKU](https://github.com/rnednur/aiku). Review a scenario independently, compare it with the published evaluation rubric and record a verdict or a proposed correction. Studio never writes to AIKU or executes network changes.
 
+## v0.7 Scenario Studio
+
+Use the full installation below. Upgrading from v0.6 requires a one-time reimport to add structured evidence conditions. Stop Studio, back up studio.sqlite3 if it contains pilot data, then run these commands in your activated AIKU environment.
+
+```sh
+python knowledge.py private/aiku
+python studio.py
+```
+
+The snapshot hash still covers the same source content. Existing reviews remain attached to unchanged units. The new SQLite tables store authored cases and attempts on the local workstation. The Scenarios tab requires a full corpus. The original 26 benchmark cases and generated practice exercises remain separate.
+
+### Try a RAN and transport case
+
+1. Enter a reviewer name. Open **Scenarios → Create scenario**. Describe a synthetic drop in download speed and ask which evidence would distinguish radio congestion from transport loss.
+2. Add **nr.dl.prb-congestion** from **public.nr.dl-throughput** and **net.path.transport-boundary-loss** from **public.transport.core**. Append **dl_throughput_below_baseline** and **path_anomaly_observed** in that order. Set both flags to 1 and supply short, accurate observations in plain language.
+3. Choose **Insufficient evidence** and explain why the symptoms alone cannot isolate a cause. Save the case and start a fresh attempt. Use invented observations only. The author is responsible for matching the displayed prose to normalized flags.
+4. Record a disposition and reasoning before each reveal. Return to the library or reload after a submission to resume. Each submitted step is final. Unsubmitted text is temporary. Completed attempts show the SME trajectory, the author's expected decision and the AIKU evidence states at every step.
+5. Use **Check for regressions** after a corpus update. Studio reevaluates each saved observation prefix against the current required conditions. Changed unit hashes and changed evidence results are reported separately. A missing unit prevents comparison. The original baseline remains immutable.
+6. Export **tasks.json** and **rubric.json** from the same library version. These paired files use the AIKU evaluation suite format and flatten each case into one final prompt. The rubric carries the reference units, evidence facets and expected answer. Model inputs omit answer keys, reviewer names and normalized metric IDs unless included by the author in free text. Download the separate replay JSON for the progressive exercise, reviewer identity and saved reasoning. Keep replay data private.
+
+### Evaluation boundaries
+
+Each case accepts 1–5 hypotheses and 2–12 distinct required binary flags. Every step reveals one additional observation. Ages are relative to the same synthetic clock. Studio calls aiku.core.evaluate for each required predicate. Missing and stale observations remain unknown. This evaluates evidence predicates only. It does not compute an agent diagnosis, validate applicability, automatically grade prose or authorize an intervention.
+
+Cases and attempts are immutable once submitted. Create a new case to revise a baseline. Local names and progressive disclosure support practice, not secure examination. Anyone with workstation access can inspect completed cases and export rubrics.
+
 ## v0.6 knowledge explorer
 
 Open **Explore** after a full import. Existing snapshots still support search, evidence and relationship navigation. For the structured network domain, intervention and parameter fields, stop Studio and rerun `python knowledge.py private/aiku` using your existing AIKU checkout, then restart Studio. The additional display fields reuse the original version hash.

@@ -78,14 +78,16 @@ function coverageView() {
 }
 
 function render() {
-  const titles = {exploreTab:"Knowledge explorer", dashboardTab:"Knowledge readiness", practiceTab:"Generated practice cases", queue:"Review queue", unitsTab:"Knowledge units", coverageTab:"Coverage", historyTab:"History & approvals"};
+  const titles = {scenarioTab:"Scenario Studio", exploreTab:"Knowledge explorer", dashboardTab:"Knowledge readiness", practiceTab:"Generated practice cases", queue:"Review queue", unitsTab:"Knowledge units", coverageTab:"Coverage", historyTab:"History & approvals"};
   $("title").textContent = titles[mode];
   $("dashboard").hidden = mode !== "dashboardTab";
   $("explorer").hidden = mode !== "exploreTab";
-  $("workspace").hidden = mode === "exploreTab" || mode === "dashboardTab" || mode === "historyTab" || mode === "coverageTab";
+  $("scenarioStudio").hidden = mode !== "scenarioTab";
+  $("workspace").hidden = mode === "scenarioTab" || mode === "exploreTab" || mode === "dashboardTab" || mode === "historyTab" || mode === "coverageTab";
   $("records").hidden = mode !== "historyTab";
   $("coverage").hidden = mode !== "coverageTab";
   for (const id of Object.keys(titles)) $(id).classList.toggle("active", id===mode);
+  if (mode === "scenarioTab") return scenarioLibrary();
   if (mode === "exploreTab") return showExplorer();
   if (mode === "dashboardTab") return showDashboard();
   if (mode === "historyTab") return historyView();
@@ -272,13 +274,13 @@ async function load() {
   units = new Map(data.items.filter(i=>i.revision).map(i=>[i.key,i]));
   for (const i of units.values()) i.search = i.sections.map(s=>[s.metric,s.recipe].join(" ")).join(" ");
   graph = knowledgeGraph(data.items);
-  $("exploreTab").hidden = $("dashboardTab").hidden = $("practiceTab").hidden = $("unitsTab").hidden = $("coverageTab").hidden = !units.size;
+  $("scenarioTab").hidden = $("exploreTab").hidden = $("dashboardTab").hidden = $("practiceTab").hidden = $("unitsTab").hidden = $("coverageTab").hidden = !units.size;
   $("source").textContent = units.size ? "AIKU / Synthetic research packs" :
     data.demo?"Synthetic scenarios / AIKU":"Local knowledge / Markdown";
   domains();
   render();
 }
-for (const id of ["exploreTab","dashboardTab","queue","practiceTab","unitsTab","coverageTab","historyTab"]) $(id).onclick = () => navigate(id);
+for (const id of ["scenarioTab","exploreTab","dashboardTab","queue","practiceTab","unitsTab","coverageTab","historyTab"]) $(id).onclick = () => navigate(id);
 document.addEventListener("click", e => {
   const {unit, pack} = e.target.dataset || {};
   if (e.target.dataset?.export) proposalExport(data.reviews.find(r=>r.id===Number(e.target.dataset.export)));
@@ -288,7 +290,7 @@ for (const id of ["search","domain","filter","mine","priority","conflict"]) $(id
 $("name").onchange = () => {
   if (localStorage.getItem("reviewer")) { drafts.clear(); conversations.clear(); }
   localStorage.setItem("reviewer",nameOfReviewer());
-  render();
+  if(mode!=="scenarioTab") render();
 };
 const conversations = new Map();
 const allocation = item => data.assignments.find(a=>a.recipe===item.key && a.version===item.version);

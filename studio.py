@@ -4,6 +4,7 @@ from knowledge import INDEX
 from workflow import change, initialize, practice
 import triage
 import readiness
+import scenarios
 import hashlib
 import json
 import os
@@ -15,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 VERDICTS = ("Accept", "Revise", "Unsafe", "Need evidence")
-ASSETS = {"/graph.js": "graph.js", "/explorer.js": "explorer.js", "/dashboard.js": "dashboard.js", "/": "index.html", "/studio.js": "studio.js", "/style.css": "style.css"}
+ASSETS = {"/scenarios.js": "scenarios.js", "/graph.js": "graph.js", "/explorer.js": "explorer.js", "/dashboard.js": "dashboard.js", "/": "index.html", "/studio.js": "studio.js", "/style.css": "style.css"}
 
 
 def catalog(directory):
@@ -54,6 +55,7 @@ def connect(db):
     initialize(con)
     triage.initialize(con)
     readiness.initialize(con)
+    scenarios.initialize(con)
     return con
 
 
@@ -143,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
                                  demo=self.server.demo, verdicts=VERDICTS))
 
     def do_POST(self):
-        if not self.allowed() or self.path not in ("/api/reviews", "/api/assign", "/api/decision", "/api/chat", "/api/profile", "/api/trace", "/api/readiness", "/api/validation") or self.headers.get_content_type() != "application/json":
+        if not self.allowed() or self.path not in ("/api/reviews", "/api/assign", "/api/decision", "/api/chat", "/api/profile", "/api/trace", "/api/readiness", "/api/validation", "/api/scenarios") or self.headers.get_content_type() != "application/json":
             return self.reply(403, {})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -151,6 +153,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(413, {"error": "Review exceeds 128 KiB."})
             data = json.loads(self.rfile.read(length))
             with closing(connect(self.server.db)) as con:
+                if self.path == "/api/scenarios":
+                    corpus = catalog(self.server.directory) if isinstance(data, dict) and data.get("op") in ("create", "regress") else []
+                    return self.reply(200, scenarios.handle(con, self.server.source, corpus, data))
                 items = workspace(self.server.directory)
                 if self.path == "/api/readiness":
                     if not isinstance(data, dict):
