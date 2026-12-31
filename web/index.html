@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIKU Knowledge Studio</title>
+<link rel="stylesheet" href="/style.css">
+<header><div>
+<svg viewBox="0 0 36 36" width="35" aria-hidden="true"><path fill="#64e5cb" d="M1 28 15 4h6L7 28zm10 0 12-20 12 20h-7l-5-9-5 9z"/></svg>
+<strong>AIKU</strong> Knowledge Studio
+<nav><button id="labTab" hidden>Evaluate</button><button id="scenarioTab" hidden>Scenarios</button><button id="exploreTab" hidden>Explore</button><button id="queue">Review queue</button><button hidden id="practiceTab">Practice</button><button id="unitsTab" hidden>Knowledge</button><button id="dashboardTab" hidden>Readiness</button><button id="coverageTab" hidden>Coverage</button><button id="historyTab">History &amp; approvals</button></nav>
+</div></header>
+<main>
+<div class="heading"><div><small id="source"></small><h1 id="title">Review queue</h1></div>
+<label>Reviewer<input id="name" maxlength="80" placeholder="Enter your name" autocomplete="name"></label></div>
+<p id="status" role="status"></p>
+<section id="lab" hidden></section><section id="scenarioStudio" hidden></section><section id="explorer" hidden></section>
+<div id="workspace">
+<aside>
+<div class="filters"><input type="search" id="search" aria-label="Search cases" placeholder="Search by title, ID or prompt">
+<select id="domain" aria-label="Domain"></select>
+<select id="filter" aria-label="Progress"><option>All states</option><option>Pending</option><option>Complete</option></select><label class="mine"><input id="priority" type="checkbox" checked> Highest priority first</label><label class="mine"><input id="conflict" type="checkbox"> Possible conflicts only</label><label class="mine"><input id="mine" type="checkbox"> Assigned to me</label></div>
+<div id="count"></div><div id="list"></div>
+</aside>
+<div class="content"><section id="tools" hidden></section><article id="detail"></article></div>
+</div>
+<section id="dashboard" hidden></section><section id="coverage" hidden></section><section id="records" hidden></section>
+</main>
+<script src="/lab.js"></script>
+<script src="/scenarios.js"></script>
+<script src="/graph.js"></script>
+<script src="/explorer.js"></script>
+<script src="/dashboard.js"></script>
+<script src="/studio.js"></script>
+</html>
