@@ -16,6 +16,18 @@ def exercise(page, url):
     assert page.locator("#list button").count() == 26
     page.fill("#name", "Test")
     if page.locator("#unitsTab").is_visible():
+        page.click("#exploreTab")
+        page.fill("#question", "ims.voice.media-one-way")
+        page.locator("#mapPanel [data-unit='ims.voice.media-one-way']").wait_for()
+        page.click("[data-evidence='2']")
+        assert "synthetic.voice_direction_gap" in page.inner_text("#evidenceDetail")
+        assert page.locator("#contractPick option").count() > 0
+        page.click("#actions summary")
+        assert "No parameters mapped" in page.inner_text("#actions")
+        page.locator("#mapPanel [data-explore='ims.voice.media-direction-mismatch']").first.click()
+        page.click("#backNode")
+        page.click("#sameSymptom")
+        assert page.input_value("#findSymptom") == "voice_anomaly_observed"
         page.click("#practiceTab")
         assert page.locator("#list button").count() == 914
         page.click("#signals summary")
@@ -53,9 +65,9 @@ def exercise(page, url):
         page.fill("#search", "BENCH-10")
         page.fill("#assessment", "Check receiver reports")
         page.click("#reveal")
-        page.click('[data-unit="ims.voice.media-one-way"]')
+        page.click('#detail [data-unit="ims.voice.media-one-way"]')
         page.select_option("#section", index=3)
-        page.get_by_text("synthetic.voice_direction_gap", exact=False).first.wait_for()
+        page.locator("#detail").get_by_text("synthetic.voice_direction_gap", exact=False).first.wait_for()
         page.click("#queue")
     page.click("#traces summary")
     trace = json.loads(page.input_value("#traceInput"))
@@ -76,6 +88,9 @@ def exercise(page, url):
     page.wait_for_selector("#list button")
     page.click("#historyTab")
     page.get_by_text("Test revision", exact=True).wait_for()
+    if page.locator("#exploreTab").is_visible():
+        page.click(".impact summary")
+        assert page.locator(".impact [data-explore]").count() > 0
     page.fill("#name", "Second reviewer")
     page.locator("#name").blur()
     page.fill("#records textarea", "Baseline makes the proposal more specific.")

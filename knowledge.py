@@ -39,7 +39,12 @@ def unit_item(manifest, unit, routes):
     sections.append(dict(name="Source references", body=describe(refs)))
     identity = [manifest["pack_id"], manifest["version"], unit, routes, refs, sections]
     digest = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-    return dict(key=unit["id"], title=unit["title"], revision=unit["revision"],
+    # The hash already covers the full unit and routes. Enrich display fields
+    # after computing it so existing versioned reviews stay attached.
+    for section, ev in zip(sections[1:], unit["evidence"]):
+        section["routeVersion"] = routes.get(ev["id"], {}).get("recipe_version")
+    return dict(networkDomain=unit.get("domain"), parameters=unit.get("parameters", []),
+                actions=unit["interventions"], key=unit["id"], title=unit["title"], revision=unit["revision"],
                 domain=manifest["pack_id"], packVersion=manifest["version"],
                 alternatives=unit.get("competing_hypotheses", []),
                 version=digest, sections=sections)

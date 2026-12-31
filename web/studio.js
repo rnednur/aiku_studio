@@ -78,13 +78,15 @@ function coverageView() {
 }
 
 function render() {
-  const titles = {dashboardTab:"Knowledge readiness", practiceTab:"Generated practice cases", queue:"Review queue", unitsTab:"Knowledge units", coverageTab:"Coverage", historyTab:"History & approvals"};
+  const titles = {exploreTab:"Knowledge explorer", dashboardTab:"Knowledge readiness", practiceTab:"Generated practice cases", queue:"Review queue", unitsTab:"Knowledge units", coverageTab:"Coverage", historyTab:"History & approvals"};
   $("title").textContent = titles[mode];
   $("dashboard").hidden = mode !== "dashboardTab";
-  $("workspace").hidden = mode === "dashboardTab" || mode === "historyTab" || mode === "coverageTab";
+  $("explorer").hidden = mode !== "exploreTab";
+  $("workspace").hidden = mode === "exploreTab" || mode === "dashboardTab" || mode === "historyTab" || mode === "coverageTab";
   $("records").hidden = mode !== "historyTab";
   $("coverage").hidden = mode !== "coverageTab";
   for (const id of Object.keys(titles)) $(id).classList.toggle("active", id===mode);
+  if (mode === "exploreTab") return showExplorer();
   if (mode === "dashboardTab") return showDashboard();
   if (mode === "historyTab") return historyView();
   if (mode === "coverageTab") return coverageView();
@@ -162,7 +164,7 @@ function detail() {
   } else {
     const done = reviewed(item);
     if (item.revision) {
-      panel.innerHTML += `<p class="box">${esc(item.sections[0].body.split("\n")[0])}</p>
+      panel.innerHTML += `<button class="link" data-explore="${esc(item.key)}">Explore dependencies →</button><p class="box">${esc(item.sections[0].body.split("\n")[0])}</p>
         <div class="muted">Competing hypotheses · ${item.alternatives.map(id=>unitLink(id)).join(" · ") || "None listed"}</div>`;
     }
     panel.innerHTML += `<h3>Review section · ${done.size}/${item.sections.length} reviewed</h3><select id="section" aria-label="Section">${options(item.sections.map((s,i)=>(done.has(i)?"✓ ":"")+s.name+(s.metric?" · "+s.metric:"")))}</select>
@@ -269,13 +271,14 @@ async function load() {
   selected = data.items.find(i=>i.key===selected?.key);
   units = new Map(data.items.filter(i=>i.revision).map(i=>[i.key,i]));
   for (const i of units.values()) i.search = i.sections.map(s=>[s.metric,s.recipe].join(" ")).join(" ");
-  $("dashboardTab").hidden = $("practiceTab").hidden = $("unitsTab").hidden = $("coverageTab").hidden = !units.size;
+  graph = knowledgeGraph(data.items);
+  $("exploreTab").hidden = $("dashboardTab").hidden = $("practiceTab").hidden = $("unitsTab").hidden = $("coverageTab").hidden = !units.size;
   $("source").textContent = units.size ? "AIKU / Synthetic research packs" :
     data.demo?"Synthetic scenarios / AIKU":"Local knowledge / Markdown";
   domains();
   render();
 }
-for (const id of ["dashboardTab","queue","practiceTab","unitsTab","coverageTab","historyTab"]) $(id).onclick = () => navigate(id);
+for (const id of ["exploreTab","dashboardTab","queue","practiceTab","unitsTab","coverageTab","historyTab"]) $(id).onclick = () => navigate(id);
 document.addEventListener("click", e => {
   const {unit, pack} = e.target.dataset || {};
   if (e.target.dataset?.export) proposalExport(data.reviews.find(r=>r.id===Number(e.target.dataset.export)));
@@ -405,6 +408,7 @@ function toolsPanel(item, allowChat) {
 function decisionPanel(r) {
   if (!r.replacement) return "";
   const heading = `<h3>Proposed replacement · ${esc(r.outcome||"Pending")}</h3><p class="copy">${esc(r.replacement)}</p>
+    ${impactPreview(r)}
     <details><summary>Compare changes</summary><pre class="copy">${esc(r.diff)}</pre></details>
     <button class="link" data-export="${r.id}">Export proposal JSON</button>`;
   if (r.outcome) return heading + `<div class="box">${esc(r.actor)} · ${esc(r.decided)} UTC<br>${esc(r.reason)}</div>`;

@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 VERDICTS = ("Accept", "Revise", "Unsafe", "Need evidence")
-ASSETS = {"/dashboard.js": "dashboard.js", "/": "index.html", "/studio.js": "studio.js", "/style.css": "style.css"}
+ASSETS = {"/graph.js": "graph.js", "/explorer.js": "explorer.js", "/dashboard.js": "dashboard.js", "/": "index.html", "/studio.js": "studio.js", "/style.css": "style.css"}
 
 
 def catalog(directory):

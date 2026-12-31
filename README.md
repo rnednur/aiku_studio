@@ -2,6 +2,24 @@
 
 Local SME review prototype for [AIKU](https://github.com/rnednur/aiku). Review a scenario independently, compare it with the published evaluation rubric and record a verdict or a proposed correction. Studio never writes to AIKU or executes network changes.
 
+## v0.6 knowledge explorer
+
+Open **Explore** after a full import. Existing snapshots still support search, evidence and relationship navigation. For the structured network domain, intervention and parameter fields, stop Studio and rerun `python knowledge.py private/aiku` using your existing AIKU checkout, then restart Studio. The additional display fields reuse the original version hash.
+
+### Try a one-way voice investigation
+
+1. Enter **Why is my voice call one way?** in the search field. Search ranks local title, ID and evidence terms using word frequency and a telecom synonym list. Check the matched terms. For a targeted lookup enter **ims.voice.media-one-way**.
+2. Select the symptom to list other hypotheses with the same symptom metric. Pick **Evidence · e2** and inspect the recipe, predicate and scope. The source-contract selector groups other consumers of a versioned input by network domain and pack.
+3. Expand **Investigation and parameter dependencies**. Studio shows only parameters explicitly listed by an intervention. An unmapped action does not imply a particular vendor setting. No commands are generated.
+4. Open a competing hypothesis, then use **Previous unit** to return. Inspect related units across packs and follow a benchmark reference into the review queue. The unit ID opens the section review.
+5. In **History & approvals**, expand **Review impact** on a revision. Unit proposals list related hypotheses and benchmark cases. Scenario proposals list their exact reference units. The preview describes possible review work and does not simulate a network outcome.
+
+### Relationship rules
+
+Competing links retain direction. Metric and parameter ID overlap are discovery hints. Recipe and source-contract matches use ID plus version. Shared benchmark links require a matching unit revision. Section-level impact limits metric and recipe comparisons to the proposed evidence section, retaining unit-level hypothesis, parameter and benchmark context. The graph does not infer physical topology or causation. Search and graph navigation run locally without an LLM.
+
+Run `node --test test_graph.js` with Node 20 or later for the graph checks. Node is only needed for those tests.
+
 ## v0.5 readiness dashboard
 
 After a full import, open **Readiness**. Existing v0.4 users can update the branch and restart Studio without rebuilding the snapshot. Back up your local SQLite file before upgrading. Startup of the first database connection adds the validation log.
