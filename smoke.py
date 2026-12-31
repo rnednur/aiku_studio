@@ -1,5 +1,6 @@
 """Optional Chromium smoke test. Uses a disposable review database."""
 import tempfile
+import json
 import threading
 from pathlib import Path
 
@@ -17,9 +18,11 @@ def exercise(page, url):
     if page.locator("#unitsTab").is_visible():
         page.click("#practiceTab")
         assert page.locator("#list button").count() == 914
-        page.click("#tools summary")
-        page.fill("#assignee", "Test")
-        page.click("#assign button")
+        page.click("#signals summary")
+        page.click("#expert")
+        page.get_by_text("Expertise updated.", exact=True).wait_for()
+        page.locator("#tools summary").first.click()
+        page.click("#suggested")
         page.get_by_text("Assigned to Test", exact=True).wait_for()
         page.check("#mine")
         assert page.locator("#list button").count() == 1
@@ -39,22 +42,34 @@ def exercise(page, url):
         page.select_option("#section", index=3)
         page.get_by_text("synthetic.voice_direction_gap", exact=False).first.wait_for()
         page.click("#queue")
+    page.click("#traces summary")
+    trace = json.loads(page.input_value("#traceInput"))
+    trace.update(trace_id="run-42", outcome="failed", tools=["read_metric"])
+    page.fill("#traceInput", json.dumps(trace))
+    page.click("#importTrace")
+    page.get_by_text("Trace imported.", exact=True).wait_for()
     page.fill("#assessment", "Request offered demand")
     page.click("#reveal")
-    page.select_option("#verdict", "Revise")
-    page.fill("#replacement", "Test revision")
+    page.select_option("#traceLink", "run-42")
     page.fill("#rationale", "Test rationale")
-    page.click("#review button")
-    page.wait_for_selector("#status.ok")
+    page.click("#draftChange")
+    assert "Test rationale" in page.input_value("#replacement")
+    page.fill("#replacement", "Test revision")
+    page.get_by_role("button", name="Submit review").click()
+    page.get_by_text("Review available in History.", exact=False).wait_for()
     page.reload()
     page.wait_for_selector("#list button")
     page.click("#historyTab")
-    page.get_by_text("Test revision").wait_for()
+    page.get_by_text("Test revision", exact=True).wait_for()
     page.fill("#name", "Second reviewer")
     page.locator("#name").blur()
     page.fill("#records textarea", "Baseline makes the proposal more specific.")
     page.click('button[value="Approved"]')
     page.get_by_text("Proposed replacement · Approved").wait_for()
+    with page.expect_download() as download:
+        page.click("[data-export]")
+    proposal = json.loads(download.value.path().read_text())
+    assert proposal["decision"] == "Approved" and proposal["trace"]["trace_id"] == "run-42"
     page.set_viewport_size({"width": 375, "height": 750})
     page.click("#queue")
     page.fill("#search", "BENCH-26")

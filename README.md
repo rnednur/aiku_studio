@@ -2,6 +2,27 @@
 
 Local SME review prototype for [AIKU](https://github.com/rnednur/aiku). Review a scenario independently, compare it with the published evaluation rubric and record a verdict or a proposed correction. Studio never writes to AIKU or executes network changes.
 
+## v0.4 review workflow
+
+Existing installations can update the feature branch and restart Studio. No snapshot rebuild is required. The local SQLite database gains expertise, trace and review-link tables when opened. Back up the database before upgrading if your pilot records matter.
+
+1. Enter your reviewer name. In **Practice**, expand **Priority** and select **Add to my expertise**. Repeat in other packs or domains to build a profile. Under **Assign reviewer**, Studio suggests a registered expert with the fewest current incomplete assignments. Matching uses the exact domain or pack label. Completed items are excluded for that reviewer, ties use normalized names, and assignment stays manual.
+2. Open **Execution traces** for a case. For a synthetic test, use the template, change the trace ID to run-42 and the outcome to failed, then import. The score increases by 35. Open **Priority** for the breakdown.
+3. Complete the independent assessment, reveal the reference and attach run-42. Describe the correction in the rationale and select **Draft a revision from feedback**. This starts with the original section plus your review note. Edit the proposed text before submitting. Existing replacement text is preserved.
+4. Under **History & approvals**, inspect the line diff, have a second reviewer decide and export the proposal JSON. The export includes the original, proposed wording, item version, trace summary, rationale and decision. It may contain sensitive review text. Keep exports private. No file is applied to AIKU.
+
+### Priority and conflict checks
+
+Priority is an additive review heuristic. A safety concern contributes 100 points, failed trace 35, possible conflict 25, unlinked required evidence 20, abstention or evidence request 15, pending proposal 10 and unreviewed item 5. Each signal counts once per current item version. These weights are pilot defaults. A past unsafe verdict continues to count for that version. Uncheck **Highest priority first** to restore source order.
+
+**Possible conflicts only** compares required numeric equality conditions on the same metric and measurement unit within one pack. Follow the peer links to inspect the opposing values. Different cohorts, time windows and competing hypotheses can explain the difference. The check does not interpret free text or inequalities. It reads the condition block retained in existing snapshots. An empty list is possible.
+
+### Proposed OKF trace adapter v1
+
+There is no live OKF connection. To adapt a trusted harness export, map an approved execution summary to the JSON template displayed in Studio. Use the exact Studio item key and snapshot hash from that template. The bundle ID and version are supplied by the caller and are not independently verified. The optional local model does not receive attached trace records.
+
+For scripted ingestion on the same workstation, POST an application/json object with one **trace** property containing the template object to **/api/trace**. The seven required fields are trace_id, bundle_id, bundle_version, key, version, outcome and tools. Outcomes are ok, failed, abstained or unsafe. Tools is an ordered array of up to 50 names. The adapter accepts identifiers only (letters, digits and _ . / : @ + -), rejects extra trace fields, duplicate IDs for an item version and stale versions, and never executes trace content. Use opaque identifiers without customer information. Keep raw arguments, queries, credentials and results outside Studio.
+
 ## v0.3 pilot
 
 If you already imported v0.2, update the branch and restart Studio. The existing snapshot and reviews work without reimport. New SQLite tables are created on first use. Keep the server on loopback. Names are self-declared, so this is a workflow demonstration on one trusted workstation.

@@ -30,7 +30,7 @@ function domains() {
 
 function navigate(next, target, pack) {
   mode = next;
-  $("mine").checked = false;
+  $("mine").checked = $("conflict").checked = false;
   $("search").value = "";
   $("filter").selectedIndex = 0;
   $("status").textContent = "";
@@ -90,10 +90,12 @@ function render() {
   $("search").placeholder = mode === "unitsTab" ? "Search unit, metric or recipe" : "Search title, ID or prompt";
   const query = $("search").value.toLowerCase();
   const items = pool.filter(i =>
+    (!$("conflict").checked || data.triage[i.key].conflicts.length) &&
     (!$("mine").checked || allocation(i)?.assignee.toLowerCase()===nameOfReviewer().toLowerCase()) &&
     (!$("domain").selectedIndex || i.domain === $("domain").value) &&
     (!$("filter").selectedIndex || progress(i) === $("filter").value) &&
     [i.title,i.key,i.prompt,i.search].join(" ").toLowerCase().includes(query));
+  if ($("priority").checked) items.sort((a,b)=>data.triage[b.key].score-data.triage[a.key].score);
   if (!items.includes(selected)) selected = items[0];
   $("count").textContent = items.length + " shown · " +
     pool.filter(i => progress(i) === "Complete").length + "/" + pool.length + " complete";
@@ -102,7 +104,7 @@ function render() {
   for (const item of items) {
     const button = document.createElement("button");
     button.classList.toggle("active", selected === item);
-    button.innerHTML = `<small>${progress(item)==="Complete"?"✓ ":""}${esc(item.key)} · ${esc(item.domain)}</small>${esc(item.title)}${allocation(item)?`<small>→ ${esc(allocation(item).assignee)}</small>`:""}`;
+    button.innerHTML = `<small>Priority ${data.triage[item.key].score} · ${progress(item)==="Complete"?"✓ ":""}${esc(item.key)} · ${esc(item.domain)}</small>${esc(item.title)}${allocation(item)?`<small>→ ${esc(allocation(item).assignee)}</small>`:""}`;
     button.onclick = () => {
       selected = item;
       $("status").textContent = "";
@@ -169,6 +171,9 @@ function detail() {
     <label id="proposal" hidden>Proposed replacement for ${esc(item.sections[d.section].name)}
     <textarea id="replacement"></textarea></label>
     <label>Rationale and evidence<textarea id="rationale" required placeholder="Explain your verdict and any missing evidence."></textarea></label>
+    <button type="button" id="draftChange" class="link">Draft a revision from feedback</button>
+    ${data.triage[item.key].traces.length?`<label>Attach trace<select id="traceLink"><option value="">No trace</option>
+      ${options(data.triage[item.key].traces.map(t=>t.trace_id))}</select></label>`:""}
     <p role="alert" class="error" id="error"></p>
     <div class="row"><span class="muted">Saves locally. No changes to AIKU.</span><button>Submit review</button></div></form>`;
   if ($("section")) {
@@ -195,6 +200,20 @@ function detail() {
     $("review").innerHTML = "<p>Already reviewed at this version. See History for your verdict.</p>";
     return;
   }
+  $("draftChange").onclick = () => {
+    if (!d.rationale.trim()) {
+      $("error").textContent="First describe the correction in your rationale.";
+      return;
+    }
+    $("error").textContent="";
+    $("verdict").value="Revise";
+    $("verdict").onchange();
+    if (!d.replacement) {
+      d.replacement = item.sections[d.section].body+"\n\nReview note\n"+d.rationale.trim();
+      $("replacement").value=d.replacement;
+    }
+    $("replacement").focus();
+  };
   $("review").onsubmit = async e => {
     e.preventDefault();
     const reviewer = nameOfReviewer();
@@ -207,7 +226,7 @@ function detail() {
     button.disabled = true;
     try {
       const response = await fetch("/api/reviews", {method:"POST", headers:{"Content-Type":"application/json"},
-        body: JSON.stringify({assessment:d.assessment, section:d.section, verdict:d.verdict, rationale:d.rationale, reviewer, key:item.key, version:item.version,
+        body: JSON.stringify({trace_id:$("traceLink")?.value||null,assessment:d.assessment, section:d.section, verdict:d.verdict, rationale:d.rationale, reviewer, key:item.key, version:item.version,
           replacement:d.verdict==="Revise"?d.replacement:""})});
       if (!response.ok) throw Error((await response.json()).error || "Unable to save.");
       if (item.prompt) drafts.delete(key);
@@ -239,7 +258,7 @@ function historyView() {
       <b>Rationale</b><p class="copy">${esc(r.rationale)}</p>
       <details ${r.replacement?"open":""}><summary>Original reference</summary>
       ${item.prompt?reference(item):`<div class="box copy">${esc(section.body)}</div>`}</details>
-      ${decisionPanel(r)}</article>`;
+      ${r.trace?traceSummary(r.trace):""}${decisionPanel(r)}</article>`;
   }).join("") || "No reviews submitted yet.";
 }
 
@@ -257,9 +276,10 @@ async function load() {
 for (const id of ["queue","practiceTab","unitsTab","coverageTab","historyTab"]) $(id).onclick = () => navigate(id);
 document.addEventListener("click", e => {
   const {unit, pack} = e.target.dataset || {};
+  if (e.target.dataset?.export) proposalExport(data.reviews.find(r=>r.id===Number(e.target.dataset.export)));
   if (unit || pack) navigate("unitsTab", unit, pack);
 });
-for (const id of ["search","domain","filter","mine"]) $(id).oninput = render;
+for (const id of ["search","domain","filter","mine","priority","conflict"]) $(id).oninput = render;
 $("name").onchange = () => {
   if (localStorage.getItem("reviewer")) { drafts.clear(); conversations.clear(); }
   localStorage.setItem("reviewer",nameOfReviewer());
@@ -278,20 +298,63 @@ async function action(path, fields, output) {
     if (path !== "chat") {
       await load();
       $("status").className="ok";
-      $("status").textContent = path==="assign" ? "Assignment updated." : "Decision recorded locally.";
+      $("status").textContent = ({assign:"Assignment updated.",profile:"Expertise updated.",trace:"Trace imported.",decision:"Decision recorded locally."})[path];
     }
     return result;
   } catch (err) { output.textContent = err.message; }
 }
 
+function reviewSignals(item) {
+  const t = data.triage[item.key];
+  const names = Object.hasOwn(data.profiles,item.domain) ? data.profiles[item.domain] : [];
+  const member = names.some(n=>n.toLowerCase()===nameOfReviewer().toLowerCase());
+  const reasons = Object.entries(t.reasons).map(([r,w])=>esc(r)+" +"+w).join(" · ");
+  const trace = {trace_id:"example-001",bundle_id:"example",bundle_version:"1.0",
+    key:item.key,version:item.version,outcome:"ok",tools:[]};
+  const flags = t.conflicts.map(c=>`<p>${esc(c.metric)} (${esc(c.unit)}) requires ${c.value} here and ${c.other} in
+    ${c.peers.map(id=>unitLink(id)).join(", ")}. Check scope and timing before treating this as an error.</p>`).join("");
+  return `<details id="signals"><summary>Priority ${t.score} · ${esc(Object.keys(t.reasons)[0] || "Reviewed")}</summary>
+    <p>${reasons || "No current priority signals."}</p>${flags}
+    <p>Experts for ${esc(item.domain)} · ${names.map(esc).join(", ") || "None registered"}</p>
+    <button id="expert" data-remove="${member}">${member?"Remove from my expertise":"Add to my expertise"}</button>
+    <span id="expertError" class="error" role="alert"></span></details>
+    <details id="traces"><summary>Execution traces · ${t.traces.length}</summary>
+      ${t.traces.map(traceSummary).join("")}
+      <p class="muted">Studio trace adapter v1. Replace the example identifiers and outcome with an approved summary. Use only tool names, never raw queries or subscriber data.</p>
+      <label>Trace JSON<textarea id="traceInput" rows="8">${esc(JSON.stringify(trace,null,2))}</textarea></label>
+      <button id="importTrace">Import summary</button>
+      <p id="traceError" class="error" role="alert"></p></details>`;
+}
+
+function traceSummary(t) {
+  return `<div class="box">${esc(t.trace_id)} · ${esc(t.outcome)}<br>${esc(t.bundle_id)} @ ${esc(t.bundle_version)}<br>Tools · ${t.tools.map(esc).join(" → ")||"None"}</div>`;
+}
+
+function proposalExport(r) {
+  const item = r.snapshot;
+  const proposal = {schema:"studio.proposal.v1",review:r.id,key:r.recipe,version:r.version,
+    section:item.sections[r.section].name,original:item.sections[r.section].body,
+    replacement:r.replacement,diff:r.diff,reviewer:r.reviewer,rationale:r.rationale,
+    trace:r.trace,decision:r.outcome||"Pending",decidedBy:r.actor,reason:r.reason,decided:r.decided};
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(proposal,null,2)],{type:"application/json"}));
+  link.download = "studio-proposal-"+r.id+".json";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+
 function toolsPanel(item, allowChat) {
   const a = allocation(item);
+  const t = data.triage[item.key];
   const panel = $("tools");
   panel.hidden = false;
   panel.innerHTML = `<details><summary>${a?"Assigned to "+esc(a.assignee):"Assign reviewer"}</summary>
+    ${t.suggested?`<p>Suggested expert · ${esc(t.suggested)} · ${t.load} open assignments</p>
+      <button id="suggested">Assign to ${esc(t.suggested)}</button>`:""}
     <form id="assign"><label>SME name<input id="assignee" maxlength="80" required value="${esc(a?.assignee||"")}"></label>
     <button>Save assignment</button> ${a?'<button type="button" id="clearAssignment">Unassign</button>':""}
     <span class="error" role="alert" id="assignmentError"></span></form></details>`;
+  panel.innerHTML += reviewSignals(item);
   if (allowChat) {
     panel.innerHTML += `<details id="chat"><summary>Ask AIKU · ${esc(data.model||"Local search")}</summary>
       <p class="muted">${data.model?"Local model response. Verify against the listed sections.":"Search excerpts from this item and its referenced units. Try “evidence” or “hypothesis”."}</p>
@@ -325,13 +388,23 @@ function toolsPanel(item, allowChat) {
     };
   }
   const assign = assignee => action("assign",{key:item.key,version:item.version,assignee}, $("assignmentError"));
+  if ($("suggested")) $("suggested").onclick = ()=>assign(t.suggested);
+  $("expert").onclick = e=>action("profile",{domain:item.domain, remove:e.target.dataset.remove==="true"},$("expertError"));
+  $("importTrace").onclick = ()=>{
+    try {
+      const trace = JSON.parse($("traceInput").value);
+      action("trace",{trace},$("traceError"));
+    } catch { $("traceError").textContent="Check the JSON syntax."; }
+  };
   $("assign").onsubmit = e=>{e.preventDefault();assign($("assignee").value);};
   if ($("clearAssignment")) $("clearAssignment").onclick = ()=>assign("");
 }
 
 function decisionPanel(r) {
   if (!r.replacement) return "";
-  const heading = `<h3>Proposed replacement · ${esc(r.outcome||"Pending")}</h3><p class="copy">${esc(r.replacement)}</p>`;
+  const heading = `<h3>Proposed replacement · ${esc(r.outcome||"Pending")}</h3><p class="copy">${esc(r.replacement)}</p>
+    <details><summary>Compare changes</summary><pre class="copy">${esc(r.diff)}</pre></details>
+    <button class="link" data-export="${r.id}">Export proposal JSON</button>`;
   if (r.outcome) return heading + `<div class="box">${esc(r.actor)} · ${esc(r.decided)} UTC<br>${esc(r.reason)}</div>`;
   if (!data.items.some(i=>i.key===r.recipe && i.version===r.version)) return heading+"Outdated version";
   if (r.reviewer.toLowerCase()===nameOfReviewer().toLowerCase()) return heading+"Awaiting another reviewer.";

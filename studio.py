@@ -2,6 +2,7 @@
 from benchmark import CACHE, load_suite
 from knowledge import INDEX
 from workflow import change, initialize, practice
+import triage
 import hashlib
 import json
 import os
@@ -50,6 +51,7 @@ def connect(db):
         created TEXT DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(source,recipe,version,section,reviewer))""")
     initialize(con)
+    triage.initialize(con)
     return con
 
 
@@ -75,11 +77,18 @@ def submit(con, source, items, data):
     if not isinstance(assessment, str) or ("prompt" in item and not assessment.strip()):
         raise ValueError("An independent assessment is required.")
     with con:
-        con.execute("""INSERT INTO reviews
+        cursor = con.execute("""INSERT INTO reviews
             (source,recipe,version,section,reviewer,verdict,rationale,replacement,snapshot,assessment)
             VALUES (?,?,?,?,?,?,?,?,?,?)""",
             (source, item["key"], item["version"], index, reviewer, verdict, reason,
              change, json.dumps(item, ensure_ascii=False), assessment))
+        trace = data.get("trace_id")
+        if trace is not None:
+            if not isinstance(trace, str) or not con.execute(
+                    "SELECT 1 FROM traces WHERE source=? AND recipe=? AND version=? AND trace_id=?",
+                    (source, item["key"], item["version"], trace)).fetchone():
+                raise ValueError("Invalid trace for this item version.")
+            con.execute("INSERT INTO review_trace VALUES(?,?)", (cursor.lastrowid, trace))
 
 
 def workspace(directory):
@@ -114,7 +123,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/api/studio":
             return self.reply(404, {})
         with closing(connect(self.server.db)) as con:
-            rows = con.execute("SELECT reviews.*, decisions.actor, outcome, reason, decided FROM reviews LEFT JOIN decisions ON review_id=reviews.id WHERE source=? ORDER BY id DESC",
+            rows = con.execute("""SELECT reviews.*, decisions.actor, outcome, reason, decided, trace_id
+                FROM reviews LEFT JOIN decisions ON decisions.review_id=reviews.id
+                LEFT JOIN review_trace ON review_trace.review_id=reviews.id WHERE source=? ORDER BY id DESC""",
                                (self.server.source,))
             reviews = [dict(row) for row in rows]
             for review in reviews:
@@ -123,12 +134,14 @@ class Handler(BaseHTTPRequestHandler):
             assignments = [dict(row) for row in con.execute(
                 "SELECT recipe,version,assignee,actor,updated FROM assignments WHERE source=?",
                 (self.server.source,))]
-            self.reply(200, dict(items=workspace(self.server.directory), reviews=reviews,
+            items = workspace(self.server.directory)
+            analysis = triage.analyze(con, self.server.source, items, reviews, assignments)
+            self.reply(200, dict(items=items, reviews=reviews, **analysis,
                                  assignments=assignments, model=os.getenv("AIKU_LOCAL_MODEL"),
                                  demo=self.server.demo, verdicts=VERDICTS))
 
     def do_POST(self):
-        if not self.allowed() or self.path not in ("/api/reviews", "/api/assign", "/api/decision", "/api/chat") or self.headers.get_content_type() != "application/json":
+        if not self.allowed() or self.path not in ("/api/reviews", "/api/assign", "/api/decision", "/api/chat", "/api/profile", "/api/trace") or self.headers.get_content_type() != "application/json":
             return self.reply(403, {})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -137,14 +150,16 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             with closing(connect(self.server.db)) as con:
                 items = workspace(self.server.directory)
-                if self.path == "/api/reviews":
+                if self.path in ("/api/profile", "/api/trace"):
+                    triage.update(con, self.server.source, items, data, self.path)
+                elif self.path == "/api/reviews":
                     submit(con, self.server.source, items, data)
                 else:
                     result = change(con, self.server.source, items, data, self.path)
                     if result:
                         return self.reply(200, result)
         except sqlite3.IntegrityError:
-            return self.reply(409, {"error": "This review or decision already exists."})
+            return self.reply(409, {"error": "This record already exists."})
         except ValueError as exc:
             return self.reply(400, {"error": str(exc)})
         self.reply(201, {"saved": True})

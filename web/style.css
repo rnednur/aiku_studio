@@ -82,3 +82,7 @@ nav{flex-wrap:wrap}
 @media(max-width:950px){header div{flex-wrap:wrap}nav{margin:auto}}
 #list small{overflow-wrap:anywhere}
 #tools button:disabled{opacity:.65;cursor:wait}
+#tools #traceInput{font:13px/1.5 monospace}
+#signals p,#traces p{font-size:14px}
+#records pre{font-size:13px;padding:16px;background:#eef3f5;overflow-wrap:anywhere}
+#draftChange{margin:0 0 14px}
